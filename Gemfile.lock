@@ -91,7 +91,7 @@ GEM
     json (3.2.0)
     language_server-protocol (3.17.0.6)
     lint_roller (1.1.0)
-    liquid (5.14.0)
+    liquid (5.14.1)
       bigdecimal
       strscan (>= 3.1.1)
     listen (3.10.1)
