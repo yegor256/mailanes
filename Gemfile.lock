@@ -1,7 +1,8 @@
 GEM
   remote: https://rubygems.org/
   specs:
-    ansi (1.6.0)
+    ansi (1.6.1)
+      logger
     ast (2.4.3)
     axiom-types (0.1.1)
       descendants_tracker (~> 0.0.4)
