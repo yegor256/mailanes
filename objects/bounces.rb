@@ -29,8 +29,8 @@ class Bounces
   def fetch(tbot: Tbot.new)
     action = lambda do |m|
       body = m.pop
-      match(body, /X-Mailanes-Recipient: (?<id>[0-9]+):(?<encrypted>[a-f0-9=\n]+)(?:(?<did>[0-9]+))?/, tbot)
-      match(body, /Subject: MAILANES:(?<id>[0-9]+):(?<encrypted>[a-f0-9=\n]+)(?:(?<did>[0-9]+))?/, tbot)
+      match(body, /X-Mailanes-Recipient: (?<id>[0-9]+):(?<encrypted>[a-f0-9=\n]+)(?::(?<did>[0-9]+))?/, tbot)
+      match(body, /Subject: MAILANES:(?<id>[0-9]+):(?<encrypted>[a-f0-9=\n]+)(?::(?<did>[0-9]+))?/, tbot)
       @log.info("Message #{m.unique_id} processed and deleted")
       m.delete
     end
@@ -71,6 +71,10 @@ class Bounces
         decoded = @codec.decrypt(sign).to_i
         raise "Invalid signature #{encrypted} for recipient ID ##{plain}" unless plain == decoded
         recipient = Recipient.new(id: plain, pgsql: @pgsql)
+        identified = Delivery.new(id: did.to_i, pgsql: @pgsql) if did
+        if identified && identified.recipient.id != recipient.id
+          raise "Delivery ##{did} does not belong to recipient ##{plain}"
+        end
         list = recipient.list
         if recipient.bounced?
           tbot.notify(
@@ -87,7 +91,7 @@ class Bounces
         end
         recipient.toggle(msg: 'Deactivated because the email bounced back') if recipient.active?
         if did
-          Delivery.new(id: did.to_i, pgsql: @pgsql).bounce
+          identified.bounce
           recipient.post_event("SMTP delivery ##{did} bounced back:\n#{body[0..1024]}")
         else
           delivery = recipient.deliveries(limit: 1).first
