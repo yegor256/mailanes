@@ -63,7 +63,7 @@ class Bounces
   end
 
   def match(body, regex, tbot, delivery: false)
-    body.scan(regex).each do |id, encrypted, did|
+    body.gsub(/=\r?\n/, '').scan(regex).each do |id, encrypted, did|
       next if id.nil? || encrypted.nil?
       begin
         plain = id.to_i
