@@ -79,7 +79,7 @@ GEM
       temple (>= 0.8.2)
       thor
       tilt
-    haml_lint (0.78.0)
+    haml_lint (0.78.1)
       haml (>= 5.0)
       parallel (>= 1.10)
       rainbow
@@ -194,7 +194,7 @@ GEM
     rb-inotify (0.11.1)
       ffi (~> 1.0)
     redcarpet (3.6.1)
-    regexp_parser (2.14.0)
+    regexp_parser (2.14.1)
     rerun (0.14.0)
       listen (~> 3.0)
     rexml (3.4.5)
