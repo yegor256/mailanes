@@ -92,6 +92,33 @@ class CampaignTest < Minitest::Test
     assert_equal(2, second.lists.count)
   end
 
+  def test_merges_overlapping_deliveries_without_losing_history
+    owner = random_owner
+    list = Lists.new(owner: owner, pgsql: t_pgsql).add
+    lane = Lanes.new(owner: owner, pgsql: t_pgsql).add
+    campaigns = Campaigns.new(owner: owner, pgsql: t_pgsql)
+    first = campaigns.add(list, lane)
+    second = campaigns.add(list, lane)
+    letter = lane.letters.add
+    recipient = list.recipients.add('overlap@example.com')
+    deliveries = Deliveries.new(pgsql: t_pgsql)
+    overlap = deliveries.add(first, letter, recipient)
+    overlap.close('before merge')
+    overlap.just_opened('tracked')
+    kept = deliveries.add(second, letter, recipient)
+    unique = deliveries.add(first, letter, list.recipients.add('unique@example.com'))
+    first.merge_into(second)
+    refute_predicate(first, :exists?)
+    assert_equal(2, second.deliveries_count)
+    refute_predicate(deliveries.delivery(overlap.id), :campaign?)
+    assert_equal('before merge', deliveries.delivery(overlap.id).details)
+    assert_includes(deliveries.delivery(overlap.id).opened, 'tracked')
+    assert_equal(letter.id, deliveries.delivery(overlap.id).letter.id)
+    assert_equal(recipient.id, deliveries.delivery(overlap.id).recipient.id)
+    assert_equal(second.id, deliveries.delivery(kept.id).campaign.id)
+    assert_equal(second.id, deliveries.delivery(unique.id).campaign.id)
+  end
+
   def test_reports_in_campaign
     owner = random_owner
     list = Lists.new(owner: owner, pgsql: t_pgsql).add
