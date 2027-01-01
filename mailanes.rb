@@ -547,10 +547,8 @@ end
 post '/copy-letter' do
   letter = owner.lanes.letter(params[:id].to_i)
   lane = owner.lanes.lane(params[:lane].to_i)
-  copy = lane.letters.add(letter.title)
-  copy.yaml = letter.yaml.to_yaml
-  copy.liquid = letter.liquid
-  flash("/letter?id=#{copy.id}", "The letter ##{letter.id} has been copied to the letter ##{copy.id}")
+  copy_id = lane.letters.copy(letter)
+  flash("/letter?id=#{copy_id}", "The letter ##{letter.id} has been copied to the letter ##{copy_id}")
 end
 
 get '/toggle-letter' do
