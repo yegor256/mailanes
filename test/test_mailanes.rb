@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: MIT
 
 require 'rack/test'
+require 'tempfile'
 require 'glogin/codec'
 require_relative 'test__helper'
 require_relative '../mailanes'
@@ -119,6 +120,22 @@ class AppTest < Minitest::Test
     assert_equal(200, last_response.status, last_response.body)
   end
 
+  def test_copies_letter_with_binary_attachments
+    files = { 'agenda.pdf' => "\x00\xFF\x80abc".b, 'notes 2.bin' => "xyz\x00\xFE".b }
+    source, copy = copy_letter(files)
+    assert_equal(files, attachment_bytes(source))
+    assert_equal(files, attachment_bytes(copy))
+    copy.detach('agenda.pdf')
+    assert_equal(['notes 2.bin'], copy.attachments)
+    assert_equal(files, attachment_bytes(source))
+  end
+
+  def test_copies_letter_without_attachments
+    source, copy = copy_letter({})
+    assert_empty(source.attachments)
+    assert_empty(copy.attachments)
+  end
+
   def test_some_pages
     owner = random_owner
     login(owner)
@@ -166,6 +183,48 @@ class AppTest < Minitest::Test
   end
 
   private
+
+  def copy_letter(files)
+    owner = random_owner
+    set_cookie("glogin=#{owner}|#{owner}")
+    lanes = Lanes.new(owner: owner, pgsql: t_pgsql)
+    letters = lanes.add.letters
+    source = letters.add
+    source.yaml = "title: Agenda\ntransport: smtp\nspeed: 42\n"
+    source.liquid = 'Hello {{ name }}'
+    attach_files(letters.add, { 'unrelated.bin' => "\x00".b })
+    attach_files(source, files)
+    target = lanes.add
+    post('/copy-letter', id: source.id, lane: target.id)
+    assert_equal(302, last_response.status, last_response.body)
+    assert_equal(1, target.letters.count)
+    copy = target.letters.all.first
+    refute_equal(source.id, copy.id)
+    assert_equal("/letter?id=#{copy.id}", URI(last_response.location).request_uri)
+    assert_equal(source.yaml, copy.yaml)
+    assert_equal(source.liquid, copy.liquid)
+    [source, copy]
+  end
+
+  def attach_files(letter, files)
+    files.each do |name, bytes|
+      Tempfile.create do |file|
+        File.binwrite(file.path, bytes)
+        letter.attach(name, file.path)
+      end
+    end
+  end
+
+  def attachment_bytes(letter)
+    names = letter.attachments
+    assert_equal(names.uniq, names)
+    names.to_h do |name|
+      Tempfile.create do |file|
+        letter.download(name, file.path)
+        [name, File.binread(file.path)]
+      end
+    end
+  end
 
   def login(name = 'tester')
     set_cookie("glogin=#{name}|#{name}")

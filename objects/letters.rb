@@ -43,6 +43,19 @@ class Letters
     )
   end
 
+  def copy(source)
+    @pgsql.transaction do |t|
+      copy = Letters.new(lane: @lane, pgsql: t).add(source.title)
+      copy.yaml = source.yaml.to_yaml
+      copy.liquid = source.liquid
+      t.exec(
+        'INSERT INTO attachment (letter, name, body) SELECT $1, name, body FROM attachment WHERE letter = $2',
+        [copy.id, source.id]
+      )
+      copy.id
+    end
+  end
+
   def letter(id, tbot: Tbot.new)
     hash = @pgsql.exec('SELECT * FROM letter WHERE lane=$1 AND id=$2', [@lane.id, id]).first
     raise UserError, "Letter ##{id} not found in the lane ##{@lane.id}" if hash.nil?
