@@ -114,6 +114,14 @@ class Campaign
   def merge_into(target)
     @pgsql.transaction do |t|
       t.exec('UPDATE source SET campaign = $1 WHERE campaign = $2', [target.id, @id])
+      t.exec(
+        [
+          'UPDATE delivery AS d SET campaign = NULL WHERE d.campaign = $2',
+          'AND EXISTS (SELECT 1 FROM delivery AS kept WHERE kept.campaign = $1',
+          'AND kept.recipient = d.recipient AND kept.letter = d.letter)'
+        ],
+        [target.id, @id]
+      )
       t.exec('UPDATE delivery SET campaign = $1 WHERE campaign = $2', [target.id, @id])
       t.exec('DELETE FROM campaign WHERE id = $1', [@id])
     end
